@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+    <meta charset='UTF-8'>
+    <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+    <title>PFZW Data Extractor</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+        }
+        .card {
+            background: white;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 400px;
+            width: 100%;
+        }
+        h1 { color: #333; margin-bottom: 0.5rem; }
+        p { color: #666; margin-bottom: 2rem; }
+        .btn {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.3s;
+            width: 100%;
+            font-weight: bold;
+        }
+        .btn:hover { background-color: #0056b3; }
+        .btn:disabled { background-color: #ccc; cursor: not-allowed; }
+        #status { margin-top: 1rem; font-size: 0.9rem; min-height: 20px; }
+        .success { color: green; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <div class='card'>
+        <h1>PFZW Data Extractor</h1>
+        <p>Click below to fetch the latest Equities data directly from PFZW and download it as Excel/CSV.</p>
+        <button id='downloadBtn' class='btn'>Download Latest Data</button>
+        <div id='status'></div>
+    </div>
+    <script>
+        const btn = document.getElementById('downloadBtn');
+        const status = document.getElementById('status');
+        btn.addEventListener('click', () => {
+            btn.disabled = true;
+            btn.textContent = 'Fetching Data...';
+            status.textContent = 'Scanning PFZW website...';
+            status.className = '';
+            fetch('/api/download-data')
+                .then(response => {
+                    if (response.ok) { return response.blob(); }
+                    throw new Error('Network response was not ok.');
+                })
+                .then(blob => {
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.style.display = 'none';
+                    a.href = url;
+                    a.download = 'PFZW_Latest_Investments.csv';
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    status.textContent = 'Download Complete!';
+                    status.className = 'success';
+                    btn.disabled = false;
+                    btn.textContent = 'Download Latest Data';
+                })
+                .catch(err => {
+                    console.error(err);
+                    status.textContent = 'Error: Could not fetch data. Check console.';
+                    status.className = 'error';
+                    btn.disabled = false;
+                    btn.textContent = 'Try Again';
+                });
+        });
+    </script>
+</body>
+</html>
