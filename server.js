@@ -6,17 +6,42 @@ const PORT = 3000;
 
 app.use(express.static('public'));
 
+// Validation function to check if the data is correct
+function validateItem(item) {
+    const value = item.BelangEur;
+    
+    // Check if value exists and is a valid number
+    if (value === undefined || value === null || value === '') {
+        return "Missing Value";
+    }
+    
+    if (isNaN(Number(value))) {
+        return "Not a Number: " + value;
+    }
+
+    if (Number(value) < 0) {
+        return "Negative Value: " + value;
+    }
+
+    return "OK";
+}
+
 function convertToCSV(objArray) {
     const array = typeof objArray !== 'object' ? JSON.parse(objArray) : objArray;
     let str = '';
     
-    const headers = ['Onderneming', 'Land', 'Sector', 'Belang_EUR'];
+    // Added Validation_Status to headers
+    const headers = ['Onderneming', 'Land', 'Sector', 'Belang_EUR', 'Validation_Status'];
     str += headers.join(',') + '\r\n';
 
+    let errorCount = 0;
+
     for (let i = 0; i < array.length; i++) {
-        let line = '';
         const item = array[i];
         
+        const status = validateItem(item);
+        if (status !== "OK") errorCount++;
+
         const onderneming = (item.Onderneming || '').replace(/"/g, '""');
         const land = (item.Land || '').replace(/"/g, '""');
         const sector = (item.Sector || '').replace(/"/g, '""');
@@ -26,11 +51,17 @@ function convertToCSV(objArray) {
             '\"' + onderneming + '\"',
             '\"' + land + '\"',
             '\"' + sector + '\"',
-            belang
+            belang,
+            '\"' + status + '\"'
         ];
         
         str += row.join(',') + '\r\n';
     }
+    
+    if (errorCount > 0) {
+        console.warn(`Validation warning: ${errorCount} rows have suspicious values.`);
+    }
+
     return str;
 }
 
