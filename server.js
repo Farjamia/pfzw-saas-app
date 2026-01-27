@@ -7,15 +7,6 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.static('public'));
 
-const express = require('express');
-const axios = require('axios');
-const path = require('path');
-const ExcelJS = require('exceljs');
-const app = express();
-const PORT = process.env.PORT || 3000;
-
-app.use(express.static('public'));
-
 // --- Helper Functions ---
 
 // Validation function
