@@ -10,18 +10,24 @@ app.use(express.static('public'));
 // Validation function to check if the data is correct
 function validateItem(item) {
     const value = item.BelangEur;
+    const name = item.Onderneming;
     
+    // Check for critical missing identity data
+    if (!name || name.trim() === '') {
+        return "MISSING NAME";
+    }
+
     // Check if value exists and is a valid number
     if (value === undefined || value === null || value === '') {
-        return "Missing Value";
+        return "MISSING VALUE";
     }
     
     if (isNaN(Number(value))) {
-        return "Not a Number: " + value;
+        return "INVALID NUMBER: " + value;
     }
 
     if (Number(value) < 0) {
-        return "Negative Value: " + value;
+        return "NEGATIVE VALUE: " + value;
     }
 
     return "OK";
@@ -47,40 +53,67 @@ app.get('/api/download-data', async (req, res) => {
         
         const jsonResponse = await axios.get(jsonUrl);
         const data = jsonResponse.data;
-        
-        // Create a new Workbook and Worksheet
-        const workbook = new ExcelJS.Workbook();
-        const worksheet = workbook.addWorksheet('Investments');
+        const array = typeof data !== 'object' ? JSON.parse(data) : data;
 
-        // Define Columns
-        worksheet.columns = [
+        // Create a new Workbook
+        const workbook = new ExcelJS.Workbook();
+        
+        // --- SHEET 1: SUMMARY ---
+        const summarySheet = workbook.addWorksheet('Summary');
+        summarySheet.columns = [
+            { header: 'Metric', key: 'metric', width: 30 },
+            { header: 'Value', key: 'value', width: 40 }
+        ];
+        summarySheet.getRow(1).font = { bold: true };
+
+        // --- SHEET 2: DATA ---
+        const dataSheet = workbook.addWorksheet('Investments');
+        dataSheet.columns = [
             { header: 'Onderneming', key: 'Onderneming', width: 40 },
             { header: 'Land', key: 'Land', width: 20 },
             { header: 'Sector', key: 'Sector', width: 30 },
-            { header: 'Belang EUR', key: 'Belang_EUR', width: 15 },
-            { header: 'Validation Status', key: 'Validation_Status', width: 15 }
+            { header: 'Belang EUR', key: 'Belang_EUR', width: 20 },
+            { header: 'Validation Status', key: 'Validation_Status', width: 20 }
         ];
-
-        // Style the header row
-        worksheet.getRow(1).font = { bold: true };
+        dataSheet.getRow(1).font = { bold: true };
 
         let errorCount = 0;
-        const array = typeof data !== 'object' ? JSON.parse(data) : data;
+        let totalValue = 0;
 
-        // Add Data Rows
+        // Process Data
         for (let i = 0; i < array.length; i++) {
             const item = array[i];
             const status = validateItem(item);
-            if (status !== "OK") errorCount++;
+            const value = Number(item.BelangEur) || 0;
 
-            worksheet.addRow({
+            if (status !== "OK") {
+                errorCount++;
+            } else {
+                totalValue += value;
+            }
+
+            dataSheet.addRow({
                 Onderneming: item.Onderneming || '',
                 Land: item.Land || '',
                 Sector: item.Sector || '',
-                Belang_EUR: Number(item.BelangEur) || 0,
+                Belang_EUR: value,
                 Validation_Status: status
             });
         }
+
+        // Populate Summary Sheet
+        const recordCount = array.length;
+        const integrityStatus = (recordCount > 100 && errorCount < (recordCount * 0.1)) ? "PASS" : "WARNING - CHECK DATA";
+        
+        summarySheet.addRow({ metric: 'Extraction Date', value: new Date().toISOString().split('T')[0] });
+        summarySheet.addRow({ metric: 'Total Records Fetched', value: recordCount });
+        summarySheet.addRow({ metric: 'Total Investment Value', value: '€ ' + totalValue.toLocaleString('nl-NL') });
+        summarySheet.addRow({ metric: 'Rows with Errors', value: errorCount });
+        summarySheet.addRow({ metric: 'Data Integrity Check', value: integrityStatus });
+
+        // Highlight the status row
+        const statusRow = summarySheet.getRow(6);
+        statusRow.getCell(2).font = { bold: true, color: { argb: integrityStatus === 'PASS' ? 'FF008000' : 'FFFF0000' } };
 
         if (errorCount > 0) {
             console.warn(`Validation warning: ${errorCount} rows have suspicious values.`);
