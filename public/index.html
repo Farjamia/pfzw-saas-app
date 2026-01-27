@@ -47,8 +47,8 @@
 <body>
     <div class='card'>
         <h1>PFZW Data Extractor</h1>
-        <p>Click below to fetch the latest Equities data directly from PFZW and download it as Excel/CSV.</p>
-        <button id='downloadBtn' class='btn'>Download Latest Data</button>
+        <p>Click below to fetch the latest Equities data directly from PFZW and download it as an Excel file.</p>
+        <button id='downloadBtn' class='btn'>Download Excel Data</button>
         <div id='status'></div>
     </div>
     <script>
@@ -69,14 +69,14 @@
                     const a = document.createElement('a');
                     a.style.display = 'none';
                     a.href = url;
-                    a.download = 'PFZW_Latest_Investments.csv';
+                    a.download = 'PFZW_Latest_Investments.xlsx';
                     document.body.appendChild(a);
                     a.click();
                     window.URL.revokeObjectURL(url);
                     status.textContent = 'Download Complete!';
                     status.className = 'success';
                     btn.disabled = false;
-                    btn.textContent = 'Download Latest Data';
+                    btn.textContent = 'Download Excel Data';
                 })
                 .catch(err => {
                     console.error(err);

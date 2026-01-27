@@ -1,6 +1,7 @@
 const express = require('express');
 const axios = require('axios');
 const path = require('path');
+const ExcelJS = require('exceljs');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
@@ -26,45 +27,6 @@ function validateItem(item) {
     return "OK";
 }
 
-function convertToCSV(objArray) {
-    const array = typeof objArray !== 'object' ? JSON.parse(objArray) : objArray;
-    let str = '';
-    
-    // Added Validation_Status to headers
-    const headers = ['Onderneming', 'Land', 'Sector', 'Belang_EUR', 'Validation_Status'];
-    str += headers.join(',') + '\r\n';
-
-    let errorCount = 0;
-
-    for (let i = 0; i < array.length; i++) {
-        const item = array[i];
-        
-        const status = validateItem(item);
-        if (status !== "OK") errorCount++;
-
-        const onderneming = (item.Onderneming || '').replace(/"/g, '""');
-        const land = (item.Land || '').replace(/"/g, '""');
-        const sector = (item.Sector || '').replace(/"/g, '""');
-        const belang = item.BelangEur || 0;
-
-        const row = [
-            '\"' + onderneming + '\"',
-            '\"' + land + '\"',
-            '\"' + sector + '\"',
-            belang,
-            '\"' + status + '\"'
-        ];
-        
-        str += row.join(',') + '\r\n';
-    }
-    
-    if (errorCount > 0) {
-        console.warn(`Validation warning: ${errorCount} rows have suspicious values.`);
-    }
-
-    return str;
-}
-
 app.get('/api/download-data', async (req, res) => {
     try {
         console.log('Fetching PFZW page...');
@@ -86,11 +48,51 @@ app.get('/api/download-data', async (req, res) => {
         const jsonResponse = await axios.get(jsonUrl);
         const data = jsonResponse.data;
         
-        const csv = convertToCSV(data);
+        // Create a new Workbook and Worksheet
+        const workbook = new ExcelJS.Workbook();
+        const worksheet = workbook.addWorksheet('Investments');
+
+        // Define Columns
+        worksheet.columns = [
+            { header: 'Onderneming', key: 'Onderneming', width: 40 },
+            { header: 'Land', key: 'Land', width: 20 },
+            { header: 'Sector', key: 'Sector', width: 30 },
+            { header: 'Belang EUR', key: 'Belang_EUR', width: 15 },
+            { header: 'Validation Status', key: 'Validation_Status', width: 15 }
+        ];
+
+        // Style the header row
+        worksheet.getRow(1).font = { bold: true };
+
+        let errorCount = 0;
+        const array = typeof data !== 'object' ? JSON.parse(data) : data;
+
+        // Add Data Rows
+        for (let i = 0; i < array.length; i++) {
+            const item = array[i];
+            const status = validateItem(item);
+            if (status !== "OK") errorCount++;
+
+            worksheet.addRow({
+                Onderneming: item.Onderneming || '',
+                Land: item.Land || '',
+                Sector: item.Sector || '',
+                Belang_EUR: Number(item.BelangEur) || 0,
+                Validation_Status: status
+            });
+        }
+
+        if (errorCount > 0) {
+            console.warn(`Validation warning: ${errorCount} rows have suspicious values.`);
+        }
         
-        res.header('Content-Type', 'text/csv');
-        res.attachment('PFZW_Latest_Investments.csv');
-        return res.send(csv);
+        // Set headers for file download
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', 'attachment; filename=PFZW_Latest_Investments.xlsx');
+
+        // Write to response
+        await workbook.xlsx.write(res);
+        res.end();
 
     } catch (error) {
         console.error(error);
