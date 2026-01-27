@@ -56,6 +56,8 @@
             border: 1px solid rgba(255, 255, 255, 0.1);
             z-index: 1;
             position: relative;
+            display: flex;
+            flex-direction: column;
         }
         
         h1 { 
@@ -122,12 +124,13 @@
 
         .disclaimer {
             margin-top: 1.5rem;
-            font-size: 0.7rem;
-            color: #555;
+            font-size: 0.75rem;
+            color: #bbb;
             line-height: 1.4;
             font-style: italic;
-            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
             padding-top: 1rem;
+            text-align: center;
         }
     </style>
 </head>
@@ -149,6 +152,9 @@
 
     <div class="chart-container">
         <canvas id="sectorChart"></canvas>
+        <div class="disclaimer">
+            Disclaimer: This tool is created purely for testing purposes. There are no guarantees regarding data accuracy, and extraction errors may occur. Always verify with the official source.
+        </div>
     </div>
 
     <script>
