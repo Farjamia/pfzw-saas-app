@@ -7,53 +7,110 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.static('public'));
 
-// Validation function to check if the data is correct
+const express = require('express');
+const axios = require('axios');
+const path = require('path');
+const ExcelJS = require('exceljs');
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.use(express.static('public'));
+
+// --- Helper Functions ---
+
+// Validation function
 function validateItem(item) {
     const value = item.BelangEur;
     const name = item.Onderneming;
     
-    // Check for critical missing identity data
-    if (!name || name.trim() === '') {
-        return "MISSING NAME";
-    }
-
-    // Check if value exists and is a valid number
-    if (value === undefined || value === null || value === '') {
-        return "MISSING VALUE";
-    }
-    
-    if (isNaN(Number(value))) {
-        return "INVALID NUMBER: " + value;
-    }
-
-    if (Number(value) < 0) {
-        return "NEGATIVE VALUE: " + value;
-    }
+    if (!name || name.trim() === '') return "MISSING NAME";
+    if (value === undefined || value === null || value === '') return "MISSING VALUE";
+    if (isNaN(Number(value))) return "INVALID NUMBER: " + value;
+    if (Number(value) < 0) return "NEGATIVE VALUE: " + value;
 
     return "OK";
 }
 
+// Shared Fetch Logic
+async function fetchPFZWData() {
+    console.log('Fetching PFZW page...');
+    const baseUrl = 'https://www.pfzw.nl/over-pfzw/beleggen-voor-een-goed-pensioen/soorten-beleggingen.html';
+    
+    const response = await axios.get(baseUrl);
+    const html = response.data;
+    
+    const regex = /url="(https:\/\/www\.pfzw\.nl\/.*?Equities_corporate_.*?\.json)"/;
+    const match = html.match(regex);
+    
+    if (!match || !match[1]) {
+        throw new Error('Could not find the data URL on the PFZW website.');
+    }
+    
+    const jsonUrl = match[1];
+    console.log('Found data URL: ' + jsonUrl);
+    
+    const jsonResponse = await axios.get(jsonUrl);
+    const data = jsonResponse.data;
+    return typeof data !== 'object' ? JSON.parse(data) : data;
+}
+
+// --- Routes ---
+
+app.get('/api/sector-data', async (req, res) => {
+    try {
+        const array = await fetchPFZWData();
+        const sectorMap = {};
+        let grandTotal = 0;
+
+        // Aggregate Data
+        array.forEach(item => {
+            const sector = item.Sector || 'Unknown';
+            const value = Number(item.BelangEur) || 0;
+            
+            if (value > 0) {
+                if (!sectorMap[sector]) sectorMap[sector] = 0;
+                sectorMap[sector] += value;
+                grandTotal += value;
+            }
+        });
+
+        // Convert to Array and Sort
+        let sortedSectors = Object.keys(sectorMap).map(key => ({
+            sector: key,
+            value: sectorMap[key]
+        })).sort((a, b) => b.value - a.value);
+
+        // Limit to Top 10 + Others for cleaner chart
+        if (sortedSectors.length > 10) {
+            const top10 = sortedSectors.slice(0, 10);
+            const others = sortedSectors.slice(10);
+            const otherValue = others.reduce((sum, item) => sum + item.value, 0);
+            
+            top10.push({ sector: 'Other', value: otherValue });
+            sortedSectors = top10;
+        }
+
+        // Format for Chart.js
+        const chartData = {
+            labels: sortedSectors.map(item => item.sector),
+            datasets: [{
+                label: 'Investment Value (€)',
+                data: sortedSectors.map(item => item.value),
+                percentages: sortedSectors.map(item => ((item.value / grandTotal) * 100).toFixed(1))
+            }]
+        };
+
+        res.json(chartData);
+
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Failed to fetch sector data' });
+    }
+});
+
 app.get('/api/download-data', async (req, res) => {
     try {
-        console.log('Fetching PFZW page...');
-        const baseUrl = 'https://www.pfzw.nl/over-pfzw/beleggen-voor-een-goed-pensioen/soorten-beleggingen.html';
-        
-        const response = await axios.get(baseUrl);
-        const html = response.data;
-        
-        const regex = /url="(https:\/\/www\.pfzw\.nl\/.*?Equities_corporate_.*?\.json)"/;
-        const match = html.match(regex);
-        
-        if (!match || !match[1]) {
-            throw new Error('Could not find the data URL on the PFZW website.');
-        }
-        
-        const jsonUrl = match[1];
-        console.log('Found data URL: ' + jsonUrl);
-        
-        const jsonResponse = await axios.get(jsonUrl);
-        const data = jsonResponse.data;
-        const array = typeof data !== 'object' ? JSON.parse(data) : data;
+        const array = await fetchPFZWData();
 
         // Create a new Workbook
         const workbook = new ExcelJS.Workbook();
