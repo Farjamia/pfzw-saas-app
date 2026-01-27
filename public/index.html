@@ -231,7 +231,7 @@
                     data: {
                         labels: data.labels,
                         datasets: [{
-                            label: 'Investment Value (€)',
+                            label: 'Investment Share (%)',
                             data: data.datasets[0].data,
                             backgroundColor: gradient,
                             borderColor: 'rgba(255, 255, 255, 0.1)',
@@ -245,23 +245,32 @@
                             legend: { display: false },
                             title: {
                                 display: true,
-                                text: 'Top Investment Sectors (PFZW)',
+                                text: 'Investment Portfolio by Sector (%)',
                                 color: '#fff',
                                 font: { size: 16, family: 'Segoe UI' }
                             },
                             tooltip: {
                                 callbacks: {
                                     label: function(context) {
-                                        let value = context.raw;
-                                        return '€ ' + value.toLocaleString() + ' (' + data.datasets[0].percentages[context.dataIndex] + '%)';
+                                        let percentage = context.raw;
+                                        let absValue = data.datasets[0].absoluteValues[context.dataIndex];
+                                        return percentage + '% (€ ' + absValue.toLocaleString() + ')';
                                     }
                                 }
                             }
                         },
                         scales: {
                             y: {
-                                ticks: { color: '#aaa' },
-                                grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                                ticks: { 
+                                    color: '#aaa',
+                                    callback: function(value) { return value + '%'; }
+                                },
+                                grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                                title: {
+                                    display: true,
+                                    text: 'Percentage of Portfolio',
+                                    color: '#777'
+                                }
                             },
                             x: {
                                 ticks: { color: '#aaa' },

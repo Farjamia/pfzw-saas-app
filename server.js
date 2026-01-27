@@ -94,9 +94,9 @@ app.get('/api/sector-data', async (req, res) => {
         const chartData = {
             labels: sortedSectors.map(item => item.sector),
             datasets: [{
-                label: 'Investment Value (€)',
-                data: sortedSectors.map(item => item.value),
-                percentages: sortedSectors.map(item => ((item.value / grandTotal) * 100).toFixed(1))
+                label: 'Investment Share (%)',
+                data: sortedSectors.map(item => ((item.value / grandTotal) * 100).toFixed(2)),
+                absoluteValues: sortedSectors.map(item => item.value)
             }]
         };
 
