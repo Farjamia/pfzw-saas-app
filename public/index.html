@@ -84,6 +84,23 @@
         #status { margin-top: 1.5rem; font-size: 0.9rem; min-height: 20px; }
         .success { color: #4caf50; }
         .error { color: #f44336; }
+        
+        .footer-link {
+            margin-top: 2rem;
+            font-size: 0.8rem;
+            color: #777;
+        }
+        
+        .footer-link a {
+            color: #4285f4;
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+        
+        .footer-link a:hover {
+            color: #fff;
+            text-decoration: underline;
+        }
     </style>
 </head>
 <body>
@@ -94,6 +111,9 @@
         <p>Click below to fetch the latest Equities data directly from PFZW and download it as an Excel file.</p>
         <button id='downloadBtn' class='btn'>Download Excel Data</button>
         <div id='status'></div>
+        <div class="footer-link">
+            Source: <a href="https://www.pfzw.nl/over-pfzw/beleggen-voor-een-goed-pensioen/soorten-beleggingen.html" target="_blank">PFZW Investment Data</a>
+        </div>
     </div>
 
     <script>
