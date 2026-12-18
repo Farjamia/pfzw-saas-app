@@ -102,8 +102,9 @@
         }
         
         #status { margin-top: 1.5rem; font-size: 0.9rem; min-height: 20px; }
+        #chartStatus { text-align: center; color: #aaa; padding: 1rem 0; font-size: 0.9rem; }
         .success { color: #4caf50; }
-        .error { color: #f44336; }
+        .error, #chartStatus.error { color: #f44336; }
         
         .footer-link {
             margin-top: 2rem;
@@ -151,6 +152,7 @@
     </div>
 
     <div class="chart-container">
+        <div id="chartStatus">Loading sector breakdown...</div>
         <canvas id="sectorChart"></canvas>
         <div class="disclaimer">
             Disclaimer: This tool is created purely for testing purposes. There are no guarantees regarding data accuracy, and extraction errors may occur. Always verify with the official source.
@@ -221,9 +223,14 @@
 
         // --- Chart Logic ---
         async function loadChartData() {
+            const chartStatus = document.getElementById('chartStatus');
             try {
                 const response = await fetch('/api/sector-data');
                 const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.details || data.error || 'Failed to load sector data');
+                }
+                chartStatus.style.display = 'none';
 
                 const ctxChart = document.getElementById('sectorChart').getContext('2d');
                 
@@ -287,6 +294,8 @@
                 });
             } catch (err) {
                 console.error('Failed to load chart data', err);
+                chartStatus.textContent = 'Could not load sector chart: ' + err.message;
+                chartStatus.className = 'error';
             }
         }
 

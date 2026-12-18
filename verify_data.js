@@ -5,20 +5,26 @@ async function fetchPFZWData() {
     const baseUrl = 'https://www.pfzw.nl/over-pfzw/beleggen-voor-een-goed-pensioen/soorten-beleggingen.html';
     
     try {
-        const response = await axios.get(baseUrl);
+        const requestOptions = {
+            timeout: 15000,
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (compatible; PFZW-Data-Extractor/1.0)'
+            }
+        };
+        const response = await axios.get(baseUrl, requestOptions);
         const html = response.data;
         
-        const regex = /url="(https:\/\/www\.pfzw\.nl\/.*?Equities_corporate_.*?\.json)"/;
+        const regex = /url=["']((?:https?:\/\/www\.pfzw\.nl)?\/[^"']*Equities_corporate_[^"']*\.json)["']/i;
         const match = html.match(regex);
         
         if (!match || !match[1]) {
             throw new Error('Could not find the data URL on the PFZW website.');
         }
         
-        const jsonUrl = match[1];
+        const jsonUrl = new URL(match[1], baseUrl).href;
         console.log('Found data URL: ' + jsonUrl);
         
-        const jsonResponse = await axios.get(jsonUrl);
+        const jsonResponse = await axios.get(jsonUrl, requestOptions);
         let data = jsonResponse.data;
         if (typeof data !== 'object') data = JSON.parse(data);
         return data;

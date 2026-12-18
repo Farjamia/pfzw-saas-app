@@ -5,7 +5,7 @@ const ExcelJS = require('exceljs');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(express.static('public'));
+app.use(express.static(path.join(__dirname, 'public')));
 
 // --- Helper Functions ---
 
@@ -26,21 +26,27 @@ function validateItem(item) {
 async function fetchPFZWData() {
     console.log('Fetching PFZW page...');
     const baseUrl = 'https://www.pfzw.nl/over-pfzw/beleggen-voor-een-goed-pensioen/soorten-beleggingen.html';
+    const requestOptions = {
+        timeout: 15000,
+        headers: {
+            'User-Agent': 'Mozilla/5.0 (compatible; PFZW-Data-Extractor/1.0)'
+        }
+    };
     
-    const response = await axios.get(baseUrl);
+    const response = await axios.get(baseUrl, requestOptions);
     const html = response.data;
     
-    const regex = /url="(https:\/\/www\.pfzw\.nl\/.*?Equities_corporate_.*?\.json)"/;
+    const regex = /url=["']((?:https?:\/\/www\.pfzw\.nl)?\/[^"']*Equities_corporate_[^"']*\.json)["']/i;
     const match = html.match(regex);
     
     if (!match || !match[1]) {
         throw new Error('Could not find the data URL on the PFZW website.');
     }
     
-    const jsonUrl = match[1];
+    const jsonUrl = new URL(match[1], baseUrl).href;
     console.log('Found data URL: ' + jsonUrl);
     
-    const jsonResponse = await axios.get(jsonUrl);
+    const jsonResponse = await axios.get(jsonUrl, requestOptions);
     const data = jsonResponse.data;
     return typeof data !== 'object' ? JSON.parse(data) : data;
 }
@@ -86,7 +92,7 @@ app.get('/api/sector-data', async (req, res) => {
             labels: sortedSectors.map(item => item.sector),
             datasets: [{
                 label: 'Investment Share (%)',
-                data: sortedSectors.map(item => ((item.value / grandTotal) * 100).toFixed(2)),
+                data: sortedSectors.map(item => grandTotal > 0 ? ((item.value / grandTotal) * 100).toFixed(2) : '0.00'),
                 absoluteValues: sortedSectors.map(item => item.value)
             }]
         };
@@ -95,7 +101,7 @@ app.get('/api/sector-data', async (req, res) => {
 
     } catch (error) {
         console.error(error);
-        res.status(500).json({ error: 'Failed to fetch sector data' });
+        res.status(500).json({ error: 'Failed to fetch sector data', details: error.message });
     }
 });
 
